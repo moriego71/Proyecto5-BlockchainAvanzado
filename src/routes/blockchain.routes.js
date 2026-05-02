@@ -1,44 +1,72 @@
-// blockchain.routes.js
-// Define qué endpoint llama a qué función
+// src/routes/blockchain.routes.js
 
-const express = require('express');
-const router = express.Router();
+module.exports = (controller) => {
 
-const validateMiddleware = require('../middlewares/validate.middleware');
-	// valida input
+    const express = require('express');
+    const router = express.Router();
 
-const controller = require('../controllers/blockchain.controller');
+    const validateMiddleware = require('../middlewares/validate.middleware');
+    const safe = require('../middlewares/safe');
 
-const addData = controller.addData;
-const getChain = controller.getChain;
-const validateChain = controller.validate;  // valida blockchain
+    console.log('CONTROLLER CHECK:', controller);
 
-// schema
-const dataSchema = (body) => {
-    if (!body.data) {
-        return { error: "Data is required" };
-    }
+    // **************************************************
+    // SCHEMAS
+    // **************************************************
 
-    if (typeof body.data !== 'string') {
-        return { error: "Data must be a string" };
-    }
+    const transactionSchema = (body) => {
+        if (!body.fromAddress) return { error: "fromAddress is required" };
+        if (!body.toAddress) return { error: "toAddress is required" };
 
-    if (body.data.trim().length === 0) {
-        return { error: "Data cannot be empty" };
-    }
+        if (typeof body.amount !== 'number' || body.amount <= 0) {
+            return { error: "amount must be > 0" };
+        }
 
-    if (body.data.length > 256) {
-        return { error: "Data too long (max 256 chars)" };
-    }
+        if (!body.signature) return { error: "signature is required" };
 
-    return { error: null };
+        return { error: null };
+    };
+
+    const mineSchema = (body) => {
+        if (!body.address) return { error: "miner address is required" };
+        return { error: null };
+    };
+
+    // **************************************************
+    // ROUTES
+    // **************************************************
+
+    router.post(
+        '/transactions',
+        validateMiddleware(transactionSchema),
+        safe(controller.addTransaction)
+    );
+
+    router.post(
+        '/mine',
+        validateMiddleware(mineSchema),
+        safe(controller.mine)
+    );
+
+    router.get(
+        '/balance/:address',
+        safe(controller.getBalance)
+    );
+
+    router.get(
+        '/chain',
+        safe(controller.getChain)
+    );
+
+    router.get(
+        '/validate',
+        safe(controller.validate)
+    );
+
+    router.get(
+        '/transactions/pending',
+        safe(controller.getPendingTransactions)
+    );
+
+    return router;
 };
-
-// routes
-router.post('/data', validateMiddleware(dataSchema), addData);
-router.get('/chain', getChain);
-router.get('/validate', validateChain);
-
-module.exports = router;
-
-// Las rutas definen el mapeo entre endpoints HTTP y funciones del controller. Utilizo Express Router para modularizar la API y mantener separadas las responsabilidades.

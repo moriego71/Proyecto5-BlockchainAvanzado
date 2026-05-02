@@ -1,34 +1,56 @@
-// src/controllers/blockchain.controller.js
-// Recibe requests HTTP, extrae datos y delega al service
-// Con los cambios de proyecto 4 sacamos la validación afuera de controller.
-// validamos en: src/middlewares/validate.middleware.js
+// controllers/blockchain.controller.js
 
+module.exports = (service) => {
 
-const service = require('../services/blockchain.service');
-const catchAsync = require('../utils/catchAsync');
-const response = require('../utils/response');
+    const response = require('../utils/response');
+    const catchAsync = require('../utils/catchAsync');
 
-// POST /data
-const addData = catchAsync(async (req, res) => {
-    const { data } = req.body;
+    const addTransaction = catchAsync(async (req, res) => {
+        const tx = await service.addTransaction(req.body);
+        response.success(res, tx, 201);
+    });
 
-    const block = await service.addData(data);
+    const mine = catchAsync(async (req, res) => {
+        const { address } = req.body;
 
-    response.success(res, block, 201);
-});
+        const block = await service.mineBlock(address);
 
-// GET /chain
-const getChain = (req, res) => {
-    response.success(res, service.getChain());
-};
+        response.success(res, {
+            message: 'Block mined successfully',
+            block
+        });
+    });
 
-// GET /validate
-const validate = (req, res) => {
-    response.success(res, { valid: service.validate() });
-};
+    const getBalance = (req, res) => {
+        const balance = service.getBalance(req.params.address);
+        response.success(res, { balance });
+    };
 
-module.exports = {
-    addData,
-    getChain,
-    validate
+    const getChain = (req, res) => {
+        response.success(res, service.getChain());
+    };
+
+    const validate = (req, res) => {
+        response.success(res, {
+            valid: service.validate()
+        });
+    };
+
+    const getPendingTransactions = (req, res) => {
+        response.success(res, service.getPendingTransactions());
+    };
+
+///////
+console.log('BLOCKCHAIN INSTANCE:', service.blockchain);
+console.log('HAS METHOD:', typeof service.blockchain.getBalanceOfAddress);
+///////
+
+    return {
+        addTransaction,
+        mine,
+        getBalance,
+        getChain,
+        validate,
+        getPendingTransactions
+    };
 };

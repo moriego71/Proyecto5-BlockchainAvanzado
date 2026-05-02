@@ -1,199 +1,123 @@
-# blockchain-backend-hardening (Node.js + Clean Architecture + Repository Pattern)
-Proyecto 4
+# blockchain-avanzado  
+Proyecto 5
+
+Blockchain API — Node.js (Clean Architecture + Async Mining)
 
 Descripción
 
-Este proyecto implementa una API REST de blockchain desarrollada en Node.js, evolucionada desde una versión inicial (Proyecto 3) hacia una arquitectura más robusta, desacoplada y extensible.
+Implementación de una blockchain desde cero en Node.js orientada a backend, aplicando:
 
-El objetivo principal es demostrar:
+	- Arquitectura en capas
+	- Separación dominio / aplicación / infraestructura
+	- Persistencia intercambiable (File / MongoDB)
+	- Minado asíncrono con cola
+	- Firma criptográfica de transacciones (ECDSA)
 
-	- Separación de responsabilidades (Clean Architecture)
-	- Abstracción de persistencia (Repository Pattern)
-	- Capacidad de cambiar la base de datos sin modificar la lógica de negocio
-	- Implementación de Proof of Work (minería)
-	- Manejo asíncrono sin bloquear el event loop
+Features:
+	- Cadena de bloques con validación completa
+	- Transacciones firmadas criptográficamente
+	- Minado con recompensa
+	- Cola de minería no bloqueante
+	- Persistencia desacoplada (MongoDB / File)
+	- Test end-to-end automatizado
 
-La API permite:
+Arquitectura:
+	Controller → Service → Domain → Repository
 
-	- Crear bloques con datos (POST /data)
-	- Consultar la cadena (GET /chain)
-	- Validar la integridad (GET /validate)
+Capas:
+	Domain
+		Block
+		Blockchain
+		Transaction
+	Services
+		BlockchainService
+		MiningService
+	Infrastructure
+		File Repository
+		Mongo Repository
+	Interface
+		Express API (routes + controllers)
 
-Cada bloque contiene:
+Instalación
+	npm install
 
-	- index
-	- timestamp
-	- data
-	- previousHash
-	- nonce
-	- hash (calculado con SHA-256)
+Configuración
 
-La cadena mantiene:
+Archivo .env:
 
-	- integridad criptográfica
-	- encadenamiento por hashes
-	- dificultad de minado
+	PORT=3000
+	DB_TYPE=mongo
+	MONGO_URI=mongodb://localhost:27017/blockchain
 
+Ejecutar servidor
+	node src/server.js
+Test End-to-End
+	node test/run-e2e.js
 
+Este test:
+	Genera wallets
+	Mina recompensa
+	Crea transacción firmada
+	Mina bloque
+	Verifica balance final
 
-ARQUITECTURA:
-
-Estructura basada en capas:
-
-src/
-│
-├── controllers/        Manejo HTTP
-├── services/           Lógica de negocio (use cases)
-├── domain/             Modelos (Blockchain, Block)
-├── repositories/       Persistencia (File / Mongo)
-├── routes/             Endpoints
-├── middlewares/        Validaciones / errores
-├── config/             Configuración centralizada
-├── utils/              Logger, helpers
-│
-├── app.js              Configuración Express
-└── server.js           Entry point
-
-
-REPOSITORY PATTERN:
-
-El sistema NO depende de una DB concreta.
-Se puede cambiar entre:
-	File (persistencia local)
-	MongoDB
-Sin modificar services, domain NI controllers.
-
-Selección por configuración:
-DB_TYPE=file  o  DB_TYPE=mongo (MONGO_URI=mongodb://localhost:27017/blockchain).
-
-
-FACTORY DE REPO:
-
-module.exports = (config) => {
-    if (config.db === 'mongo') {
-        return new MongoRepository(config.mongoUri);
-    }
-    return new FileRepository();
-};
-
-
-PROOF OF WORK (minería):
-
-Cada bloque se mina hasta cumplir:
-	- hash.startsWith("0".repeat(difficulty))
-
-Implementación:
-async mineBlock(difficulty) {
-    const target = Array(difficulty + 1).join("0");
-
-    while (this.hash.substring(0, difficulty) !== target) {
-        this.nonce++;
-        this.hash = this.calculateHash();
-
-        if (this.nonce % 10000 === 0) {
-            await new Promise(resolve => setImmediate(resolve));
-        }
-    }
+API Endpoints:
+Crear transacción
+	http//POST /api/blockchain/transactions
+Minar bloque:
+	http//POST /api/blockchain/mine
+JSON
+{
+  "address": "wallet_address"
 }
 
-Características clave:
-No bloquea completamente el event loop
-Permite requests largos controlados
-Simula comportamiento real de blockchain.
+Obtener balance
+	http//GET /api/blockchain/balance/:address
 
-Diferencias con Proyecto 3 (blockchain-api):
+Obtener blockchain
+	http//GET /api/blockchain/chain
 
-Aspecto	            Proyecto 3	              Proyecto 4
-Persistencia	     Acoplada	        Desacoplada (Repository)
-DB	        Solo memoria/file	File + Mongo intercambiable
-Arquitectura	     Parcial	        Clean Architecture
-Configuración	   Hardcodeada	        .env
-Minería	              Básica	        Asíncrona (non-blocking)
-Escalabilidad	       Baja	        Alta
-Testabilidad	     Limitada	        Alta
+Validar blockchain
+	http//GET /api/blockchain/validate
 
+Transacciones pendientes
+	http// GET /api/blockchain/transactions/pending
 
+Seguridad
+	Firmas ECDSA (secp256k1)
+	Validación de integridad de bloques
+	Validación de transacciones
 
+Decisiones técnicas clave
+	Reconstrucción de entidades desde persistencia (fromJSON)
+	Separación estricta de responsabilidades
+	Uso de cola para evitar bloqueo del event loop durante minería
+	Persistencia basada en snapshot del estado
 
-PRUEBAS REALIZADAS (CLI / CURL):
-
-1. Levantar servidor
-	node src/server.js
-Resultado esperado:
-	CONFIG: { port: 3000, db: 'mongo', mongoUri: '...' }
-	Server running on port 3000
-
-2. Verificar API activa
-	curl http://localhost:3000/
-Resultado esperado:
-	API running
-
-3. Obtener blockchain inicial
-	curl http://localhost:3000/api/blockchain/chain
-Resultado esperado:
-	Contiene bloque génesis
-	difficulty configurada
-
-4. Crear bloque (minado)
-	curl -X POST "http://localhost:3000/api/blockchain/data" \
-	-H "Content-Type: application/json" \
-	-d "{\"data\":\"hola blockchain\"}"  (EN WINDOWS: TODO EN UNA SOLA LÍNEA)
-Resultado esperado:
-	request tarda unos segundos (minado)
-	devuelve bloque con:
-	index: 1
-	nonce: > 0
-	hash: empieza con ceros
-
-5. Verificar persistencia
-	curl http://localhost:3000/api/blockchain/chain
-Resultado esperado:
-	el bloque creado sigue presente
-	si usás Mongo → persiste entre reinicios
-
-6. Validar cadena
-	curl http://localhost:3000/api/blockchain/validate
-Resultado esperado:
-true
+Mejoras futuras
+	P2P network (nodos)
+	Proof of Stake
+	API auth / rate limiting
+	WebSocket para eventos de minería
+	ockerización
 
 
+Hoy terminé una implementación de Blockchain desde cero en Node.js orientada a backend.
 
-MEJORAS IMPLEMENTADAS:
+El foco no fue solo la lógica de bloques, sino la arquitectura:
 
-	- Inyección de dependencias manual
-	 -Eliminación de acoplamiento a DB
-	- Manejo correcto de async/await
-	- Persistencia intercambiable
-	- Minería no bloqueante
-	- Configuración por entorno
+Separación en capas (controller / service / domain / repository)
+Persistencia intercambiable (MongoDB y file)
+Minería asíncrona con cola para no bloquear el event loop
+Transacciones firmadas con criptografía real (ECDSA)
 
+Además, implementé un test end-to-end que simula el flujo completo:
+wallet → transacción → minado → balance.
 
+Fue un proyecto muy interesante porque aparecen problemas reales como:
+reconstrucción de objetos desde persistencia, consistencia del estado y manejo de asincronía.
 
-IDEAS PARA AVANZAR EN IMPLEMENTACIÓN:
-
-	- Cola de minado (evitar concurrencia)
-	- Worker Threads (minería real paralela)
-	- API de transacciones
-	- Firma digital (criptografía asimétrica)
-	- P2P networking (nodos)
-	- Ajuste dinámico de dificultad
-	- Testing automatizado (Jest)
-
-
-
-RESUMEN:
-
-Este proyecto implementa una blockchain funcional con una API REST en Node.js, aplicando principios de Clean Architecture.
-La lógica de negocio está completamente desacoplada de la persistencia mediante Repository Pattern, lo que permite intercambiar entre almacenamiento en archivo y MongoDB sin modificar el core.
-Además, implementé minería con Proof of Work de forma asíncrona para evitar bloquear el event loop, simulando un entorno más realista.”
-
-Este proyecto ya no es un demo simple. Tiene: 
-
-	- un sistema extensible
-	- desacoplado
-	- configurable
-	- cercano a una arquitectura productiva
-
+Repo: https://github.com/moriego71/Proyecto5-BlockchainAvanzado.git
 
 
 Autor: Diego Moreno

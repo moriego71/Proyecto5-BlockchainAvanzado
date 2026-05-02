@@ -1,9 +1,9 @@
 class BlockchainRepository {
-    save(blockchain) {
+    async save(blockchain) {
         throw new Error("Method not implemented");
     }
 
-    load() {
+    async load() {
         throw new Error("Method not implemented");
     }
 }

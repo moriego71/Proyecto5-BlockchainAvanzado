@@ -1,37 +1,40 @@
-// blockchain.src/server.js
-
 // src/server.js
 
 require('dotenv').config();
 
-const config = require('./config');   
-const app = require('./app');
+const config = require('./config');
 const logger = require('./utils/logger');
 
 const createRepository = require('./repositories');
-const service = require('./services/blockchain.service');
+const BlockchainService = require('./services/blockchain.service');
+const MiningService = require('./services/mining.service');
+const createController = require('./controllers/blockchain.controller');
 
-
-// TEST TEMPORAL (después podés borrarlo)
-console.log('CONFIG:', config);
-console.log('DB:', process.env.DB_TYPE);
-console.log('URI:', process.env.MONGO_URI);
-
+const createApp = require('./app');
 
 const start = async () => {
     try {
-        // ***** 1. Crear repo según config
+
+        // 1. Repository
         const repository = createRepository(config);
+        if (repository.init) await repository.init();
 
-        // ***** 2. Inicializar repo
-        if (repository.init) {
-            await repository.init();
-        }
+        // 2. Services
+        const blockchainService = new BlockchainService(repository);
+        await blockchainService.init();
 
-        // ***** 3. Inyectar repo en el service
-        await service.init(repository);
+        const miningService = new MiningService(blockchainService);
 
-        // ***** 4. Levantar server
+        // 3. Controller (ACÁ VA)
+        const controller = createController(blockchainService);
+
+        // (opcional si lo usás)
+        controller.setMiningService?.(miningService);
+
+        // 4. App
+        const app = createApp(controller);
+
+        // 5. Server
         app.listen(config.port, () => {
             logger.log(`Server running on port ${config.port}`);
         });

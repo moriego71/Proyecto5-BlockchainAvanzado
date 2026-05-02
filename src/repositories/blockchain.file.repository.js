@@ -8,7 +8,12 @@ const FILE_PATH = path.join(__dirname, '../../data/blockchain.json');
 
 class FileBlockchainRepository extends BlockchainRepository {
 
-    save(blockchain) {
+    // **************************************************
+    // CAMBIO: ahora recibe un "snapshot" del estado
+    // no una instancia de Blockchain
+    // **************************************************
+
+    save(data) {
         try {
             const dir = path.dirname(FILE_PATH);
 
@@ -16,13 +21,21 @@ class FileBlockchainRepository extends BlockchainRepository {
                 fs.mkdirSync(dir, { recursive: true });
             }
 
-            if (!blockchain.chain || !Array.isArray(blockchain.chain)) {
+            if (!data.chain || !Array.isArray(data.chain)) {
                 throw new Error("Invalid blockchain structure");
+            }
+
+            if (typeof data.difficulty !== 'number') {
+                throw new Error("Invalid difficulty value");
+            }
+
+            if (!data.pendingTransactions) {
+                data.pendingTransactions = [];
             }
 
             fs.writeFileSync(
                 FILE_PATH,
-                JSON.stringify(blockchain, null, 2)
+                JSON.stringify(data, null, 2)
             );
 
         } catch (error) {
@@ -43,7 +56,13 @@ class FileBlockchainRepository extends BlockchainRepository {
                 return null;
             }
 
-            return JSON.parse(data);
+            const parsed = JSON.parse(data);
+
+            if (!parsed.pendingTransactions) {
+                parsed.pendingTransactions = [];
+            }
+
+            return parsed;
 
         } catch (error) {
             console.error("Error loading blockchain:", error.message);
@@ -53,5 +72,3 @@ class FileBlockchainRepository extends BlockchainRepository {
 }
 
 module.exports = FileBlockchainRepository;
-
-// Implementé un FileRepository que persiste la blockchain en JSON. Extiende una abstracción común, lo que permite cambiar la implementación sin afectar el service. Maneja errores básicos, validación estructural y creación dinámica del path.

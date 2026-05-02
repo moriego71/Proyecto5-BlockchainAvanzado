@@ -1,57 +1,107 @@
-// blockchain.service.js
-
-const crypto = require('crypto');
-
 const Blockchain = require('../domain/blockchain');
+const Transaction = require('../domain/transaction');
 const Block = require('../domain/block');
 
+class BlockchainService {
 
-let repository; 
-let blockchain = new Blockchain();
+    constructor(repository) {
+        this.repository = repository;
+        this.blockchain = new Blockchain();
+    }
 
+    // **************************************************
+    // INIT
+    // **************************************************
+    async init() {
+        const saved = await this.repository.load();
 
-// ************
-// INIT (async)
-// ************
+        if (!saved) return;
 
-const init = async (repo) => {
-    repository = repo; 
+        // 🔥 reconstruir bloques
+        this.blockchain.chain = saved.chain.map(b => Block.fromJSON(b));
 
-    const savedData = await repository.load();
+        // 🔥 reconstruir transacciones
+        this.blockchain.pendingTransactions = (saved.pendingTransactions || []).map(tx => {
+            const t = new Transaction(
+                tx.fromAddress,
+                tx.toAddress,
+                tx.amount
+            );
+            t.signature = tx.signature;
+            return t;
+        });
 
-    if (savedData) {
-        blockchain.chain = savedData.chain.map(blockData =>
-            Block.fromJSON(blockData)
+        this.blockchain.difficulty = saved.difficulty;
+    }
+
+    // **************************************************
+    // TRANSACTIONS
+    // **************************************************
+    async addTransaction(transactionData) {
+
+        const tx = new Transaction(
+            transactionData.fromAddress,
+            transactionData.toAddress,
+            transactionData.amount
         );
 
-        blockchain.difficulty = savedData.difficulty;
+        tx.signature = transactionData.signature;
+
+        this.blockchain.addTransaction(tx);
+
+        await this._persist();
+
+        return tx;
     }
-};
 
+    getPendingTransactions() {
+        return this.blockchain.pendingTransactions;
+    }
 
-// ************
-// CASOS DE USO
-// ************
+    // **************************************************
+    // MINING
+    // **************************************************
+    async mineBlock(minerAddress) {
 
-const addData = async (data) => {
+        const block = this.blockchain.minePendingTransactions(minerAddress);
 
-    const block = await blockchain.addBlock(data); ; 
-    await repository.save(blockchain);
-    return block;
-};
+        await this._persist();
 
-const getChain = () => blockchain;
+        return block;
+    }
 
-const validate = () => blockchain.isChainValid();
+    // **************************************************
+    // CHAIN
+    // **************************************************
+    getChain() {
+        return this.blockchain.chain;
+    }
 
+    validate() {
+        return this.blockchain.isChainValid();
+    }
 
-// *******
-// EXPORTS
-// *******
+    // **************************************************
+    // BALANCE
+    // **************************************************
+    getBalance(address) {
+        return this.blockchain.getBalanceOfAddress(address);
+    }
 
-module.exports = {
-    init,
-    addData,
-    getChain,
-    validate
-};
+    getPendingBalance(address) {
+        return this.blockchain.getPendingBalance(address);
+    }
+
+    // **************************************************
+    // PERSISTENCIA
+    // **************************************************
+    async _persist() {
+        await this.repository.save({
+            chain: this.blockchain.chain,
+            difficulty: this.blockchain.difficulty,
+            pendingTransactions: this.blockchain.pendingTransactions
+        });
+    }
+}
+
+module.exports = BlockchainService;
